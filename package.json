@@ -7,7 +7,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "seed": "node scripts/seed.mjs",
+    "seed:clear": "node scripts/seed.mjs --clear",
+    "migrate": "node scripts/migrate-to-pieces.mjs",
+    "create-user": "node scripts/create-user.mjs",
+    "users": "node scripts/create-user.mjs --list"
   },
   "repository": {
     "type": "git",
@@ -21,7 +26,7 @@
   },
   "homepage": "https://github.com/kyreshamwell/kourtney-ArtPort#readme",
   "dependencies": {
-    "@clerk/nextjs": "^6.36.5",
+    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.89.0",
     "cloudinary": "^2.8.0",
     "next": "^16.1.1",

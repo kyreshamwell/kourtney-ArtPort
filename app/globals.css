@@ -1,1 +1,685 @@
 @import "tailwindcss";
+
+/* ---------------------------------------------------------------------------
+   Kourtney Shamwell - public site
+
+   Tailwind stays imported because /admin and /login still use it. None of the
+   classes below are Tailwind utilities, so the two systems do not collide.
+
+   PALETTE
+   Dark aubergine. The purple lives in the frame - the room, the title bars,
+   the window chrome - and is desaturated so it reads as considered rather
+   than playful. The paper the work sits on is only faintly cool, so the
+   paintings are never tinted by the site around them.
+   Recolouring later means editing the :root block and nothing else.
+
+   One committed theme: this is styled as a 1995 application, and those did not
+   have a dark mode. Every surface paints its own colour.
+--------------------------------------------------------------------------- */
+
+:root {
+  /* the room behind everything */
+  --room:       #231a2c;
+  --room-deep:  #160f1d;
+  --room-glow:  #33263f;
+
+  /* window chrome: a lavender grey, muted enough to stay professional */
+  --chrome:     #cdc6d4;
+  --chrome-lo:  #b1a8bb;
+  --chrome-hover: #dcd6e2;
+  --bevel-hi:   #fbfafc;
+  --bevel-lo:   #807689;
+  --edge:       #1c1422;
+
+  /* surfaces the work sits on: barely cool, never purple */
+  --paper:      #faf9fb;
+  --paper-2:    #eeebf1;
+
+  /* title bars: the deepest purple on the page */
+  --bar-1:      #2e1f3b;
+  --bar-2:      #56406b;
+  --bar-text:   #f4effa;
+
+  --ink:        #1c1622;
+  --ink-soft:   #625870;
+
+  --warn:       #8a2f3b;
+
+  --px:    "Pixelify Sans", "Courier New", monospace;
+  --mono:  "DM Mono", ui-monospace, "Courier New", monospace;
+  --serif: "Newsreader", Georgia, serif;
+  --ui:    Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* Scoped to a wrapper rather than <body>, so /admin and /login keep their own
+   look and background. */
+.site {
+  min-height: 100vh;
+  padding: 15px 12px calc(62px + env(safe-area-inset-bottom));
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink);
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .02) 0 2px, transparent 2px 10px),
+    radial-gradient(ellipse 92% 62% at 50% 0%, var(--room-glow) 0%, var(--room) 46%, var(--room-deep) 100%);
+  background-attachment: fixed;
+}
+
+.shell { max-width: 1060px; margin: 0 auto; }
+
+/* ------------------------------------------------------------------ window */
+
+.win {
+  background: var(--chrome);
+  border: 3px solid;
+  border-color: var(--bevel-hi) var(--edge) var(--edge) var(--bevel-hi);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, .3);
+  margin-bottom: 12px;
+}
+
+.win-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 4px 4px 9px;
+  background: linear-gradient(90deg, var(--bar-1), var(--bar-2));
+  color: var(--bar-text);
+}
+
+.win-bar b {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--px);
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Decorative. No cursor, no hover: these must not invite clicking. */
+.win-dots { display: flex; gap: 2px; flex: none; }
+
+.win-dots span {
+  width: 17px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  font-family: var(--ui);
+  font-size: 9px;
+  color: var(--ink);
+  background: var(--chrome);
+  border: 2px solid;
+  border-color: var(--bevel-hi) var(--edge) var(--edge) var(--bevel-hi);
+}
+
+.win-pad { padding: 12px; }
+
+.win-sunk {
+  margin: 4px;
+  background: var(--paper);
+  border: 2px solid;
+  border-color: var(--edge) var(--bevel-hi) var(--bevel-hi) var(--edge);
+}
+
+/* --------------------------------------------------------------- shared bits */
+
+.label {
+  font-family: var(--px);
+  font-size: 12px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* A bevelled button that is actually a link. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--px);
+  font-size: 14px;
+  padding: 6px 13px;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--chrome);
+  border: 3px solid;
+  border-color: var(--bevel-hi) var(--edge) var(--edge) var(--bevel-hi);
+  white-space: nowrap;
+}
+
+.btn:hover { background: var(--chrome-hover); }
+
+.btn:active {
+  border-color: var(--edge) var(--bevel-hi) var(--bevel-hi) var(--edge);
+}
+
+.empty {
+  margin: 0;
+  padding: 30px 16px;
+  text-align: center;
+  font-family: var(--serif);
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+
+.missing {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 40px 18px 44px;
+  text-align: center;
+}
+
+.missing p { margin: 0; font-family: var(--serif); font-size: 16px; color: var(--ink-soft); }
+.missing .missing-title { font-size: 24px; font-weight: 600; color: var(--ink); }
+.missing .btn { margin-top: 12px; }
+
+/* ---------------------------------------------------------------- masthead */
+
+.mast {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.mast-sig {
+  font-family: var(--px);
+  font-size: 33px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.mast-sig em { font-style: normal; color: var(--bar-2); }
+
+.mast-stat {
+  margin-left: auto;
+  font-family: var(--px);
+  font-size: 12px;
+  letter-spacing: .1em;
+  padding: 5px 10px;
+  background: var(--edge);
+  color: var(--chrome);
+}
+
+
+/* --------------------------------------------------------------------- nav */
+
+.nav { display: flex; gap: 4px; flex-wrap: wrap; padding: 5px; }
+
+.nav a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--px);
+  font-size: 15px;
+  padding: 7px 14px;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--chrome);
+  border: 3px solid;
+  border-color: var(--bevel-hi) var(--edge) var(--edge) var(--bevel-hi);
+}
+
+.nav a:hover { background: var(--chrome-hover); }
+
+.nav a[aria-current="page"] {
+  border-color: var(--edge) var(--bevel-hi) var(--bevel-hi) var(--edge);
+  background: var(--bar-1);
+  color: var(--paper);
+}
+
+/* -------------------------------------------------------------------- home */
+
+.intro {
+  margin: 0;
+  padding: 16px 18px;
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.6;
+  max-width: 68ch;
+}
+
+/* Newest piece: the work large on the left, its details on the right. */
+.feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+}
+
+.feature-hang {
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: var(--room-deep);
+}
+
+.feature-hang img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 520px;
+  border: 12px solid var(--paper);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .5);
+}
+
+.feature-info {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 8px;
+  padding: 22px 24px;
+}
+
+.feature-info h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.meta {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.note {
+  margin: 4px 0 8px;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.65;
+  max-width: 60ch;
+}
+
+@media (max-width: 760px) {
+  .feature { grid-template-columns: 1fr; }
+  .feature-hang { padding: 18px; }
+  .feature-hang img { max-height: 60vh; }
+}
+
+/* ----------------------------------------------------------------- gallery */
+
+.medbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 7px;
+}
+
+.medbar a {
+  font-family: var(--px);
+  font-size: 13px;
+  padding: 4px 11px;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--chrome);
+  border: 3px solid;
+  border-color: var(--bevel-hi) var(--edge) var(--edge) var(--bevel-hi);
+}
+
+.medbar a:hover { background: var(--chrome-hover); }
+
+.medbar a[aria-current="true"] {
+  border-color: var(--edge) var(--bevel-hi) var(--bevel-hi) var(--edge);
+  background: var(--chrome-lo);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 16px 14px;
+  padding: 15px;
+}
+
+.grid-wide { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+
+.tile {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+/* Square regardless of the painting's real proportions, so a row shares one
+   baseline and the captions line up. Natural proportions are kept on the piece
+   page, where the work is actually being looked at. width/height are still set
+   on the img so the space is reserved before the file arrives. */
+.tile-shot {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  display: block;
+  border: 3px solid var(--edge);
+  box-shadow: 3px 3px 0 rgba(28, 20, 34, .28);
+}
+
+.tile:hover .tile-shot { box-shadow: 3px 3px 0 var(--bar-2); }
+
+.tile b { font-family: var(--px); font-size: 14px; font-weight: 500; line-height: 1.2; }
+.tile em { font-style: normal; font-size: 11px; color: var(--ink-soft); }
+
+/* ------------------------------------------------------------------- about */
+
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+}
+
+.about-text {
+  padding: 26px 30px 30px;
+}
+
+.about-text p {
+  margin: 0 0 14px;
+  font-family: var(--serif);
+  font-size: 16.5px;
+  line-height: 1.7;
+  max-width: 64ch;
+}
+
+.about-text p:last-child { margin-bottom: 0; }
+
+/* The statement leads, set larger, because it is the thing worth reading first. */
+.statement {
+  margin-bottom: 20px;
+  padding-bottom: 18px;
+  border-bottom: 2px dotted var(--chrome-lo);
+}
+
+.statement p {
+  font-size: 22px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.facts {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 22px 20px;
+  background: var(--paper-2);
+  border-left: 2px solid var(--chrome-lo);
+}
+
+.facts dl { margin: 0; display: grid; gap: 12px; }
+.facts dt { font-size: 11px; color: var(--ink-soft); }
+.facts dd { margin: 2px 0 0; font-family: var(--serif); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.facts a { color: var(--ink); }
+
+@media (max-width: 760px) {
+  .about { grid-template-columns: 1fr; }
+  .about-text { padding: 20px 18px 22px; }
+  .facts { border-left: 0; border-top: 2px solid var(--chrome-lo); }
+}
+
+/* ------------------------------------------------------------------- piece */
+
+.piece {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+}
+
+.piece-hang {
+  display: grid;
+  place-items: center;
+  padding: 34px;
+  background: var(--room-deep);
+  min-height: 420px;
+}
+
+.piece-hang img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 72vh;
+  border: 14px solid var(--paper);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .55);
+}
+
+.piece-info {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 22px 24px 24px;
+}
+
+.back {
+  justify-self: start;
+  font-family: var(--px);
+  font-size: 13px;
+  color: var(--bar-2);
+}
+
+.piece-info h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.details {
+  margin: 0;
+  display: grid;
+  border-top: 2px dotted var(--chrome-lo);
+}
+
+.details div {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 2px dotted var(--chrome-lo);
+}
+
+.details dt { font-size: 11px; color: var(--ink-soft); padding-top: 2px; }
+.details dd { margin: 0; font-family: var(--serif); font-size: 16px; }
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.pager .btn { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 820px) {
+  .piece { grid-template-columns: 1fr; }
+  .piece-hang { padding: 18px; min-height: 0; }
+  .piece-hang img { max-height: 65vh; border-width: 10px; }
+}
+
+/* ----------------------------------------------------------------- taskbar */
+
+.taskbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px calc(5px + env(safe-area-inset-bottom));
+  background: var(--chrome);
+  border-top: 3px solid var(--bevel-hi);
+  box-shadow: 0 -2px 0 rgba(0, 0, 0, .2);
+}
+
+.taskbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  font-family: var(--px);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 11px;
+  background: var(--chrome);
+  border: 3px solid;
+  border-color: var(--bevel-hi) var(--edge) var(--edge) var(--bevel-hi);
+}
+
+.taskbar-brand i {
+  width: 15px;
+  height: 15px;
+  background: conic-gradient(from 40deg, var(--bar-1) 0 25%, var(--chrome-lo) 0 50%, var(--bar-2) 0 75%, var(--edge) 0);
+}
+
+/* The links are the only part allowed to give. min-width:0 lets a flex child
+   shrink below its content; scrolling happens here so the brand and counter
+   stay pinned at any width. */
+.taskbar-links {
+  display: flex;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.taskbar-links a {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  padding: 5px 11px;
+  text-decoration: none;
+  color: var(--ink);
+  background: var(--chrome);
+  border: 2px solid;
+  border-color: var(--bevel-hi) var(--edge) var(--edge) var(--bevel-hi);
+}
+
+.taskbar-links a:hover { background: var(--chrome-hover); }
+
+.taskbar-clock {
+  flex: none;
+  font-family: var(--px);
+  font-size: 12px;
+  color: var(--ink-soft);
+  padding: 5px 10px;
+  border: 2px solid;
+  border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+}
+
+
+/* ------------------------------------------------------------ status strip */
+
+.status {
+  display: flex;
+  gap: 3px;
+  padding: 0 4px 4px;
+}
+
+.status i {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  padding: 3px 8px;
+  border: 2px solid;
+  border-color: var(--bevel-lo) var(--bevel-hi) var(--bevel-hi) var(--bevel-lo);
+  overflow-wrap: anywhere;
+}
+
+.status i:first-child { flex: 1; }
+.status a { color: var(--ink); }
+
+/* Only needs to be different, not alarming. */
+.status-warn { color: var(--warn) !important; }
+
+.site-foot {
+  text-align: center;
+  font-size: 11px;
+  color: rgba(244, 239, 250, .55);
+  padding: 3px 0 0;
+}
+
+/* ------------------------------------------------------------ placeholders */
+
+/* Each artwork img carries a tiny blurred copy of itself as an inline
+   background-image. Until the real file arrives the tile shows a soft smudge of
+   the painting; once it arrives it covers the smudge. Never a blank box. */
+.tile-shot,
+.feature-hang img,
+.piece-hang img {
+  background-color: var(--paper-2);
+  background-size: cover;
+  background-position: center;
+}
+
+/* ------------------------------------------------------------------- phone */
+
+/* Most people will open this from a link on their phone, so this block is not
+   an afterthought. Three goals: get to the work quickly, never clip anything,
+   and make every tap target big enough for a thumb (~44px). */
+@media (max-width: 560px) {
+  .site { padding-left: 8px; padding-right: 8px; padding-top: 8px; }
+  .win { margin-bottom: 8px; }
+
+  /* Name and piece count on one row, so the header stops eating a quarter of
+     the screen before any artwork appears. */
+  .mast { flex-wrap: nowrap; gap: 10px; }
+  .mast-sig { font-size: 22px; white-space: nowrap; }
+  .mast-stat { font-size: 10px; padding: 4px 7px; white-space: nowrap; }
+
+  .nav a { flex: 1; justify-content: center; min-height: 44px; padding: 6px 8px; font-size: 14px; }
+
+  /* Two across, the phone convention. One per screen was eight screens of
+     scrolling for eight pieces. */
+  .grid,
+  .grid-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; padding: 10px; }
+  .tile b { font-size: 13px; }
+  .tile em { font-size: 11px; line-height: 1.35; display: block; }
+
+  .medbar a { min-height: 40px; display: inline-flex; align-items: center; }
+
+  .intro { font-size: 17px; padding: 14px; }
+  .feature-info { padding: 18px 16px 20px; }
+  .feature-info h2 { font-size: 26px; }
+  .btn { min-height: 44px; }
+
+  .piece-info { padding: 16px; }
+  .piece-info h1 { font-size: 27px; }
+  .back { display: inline-flex; align-items: center; min-height: 44px; padding-right: 12px; }
+  .pager .btn { flex: 1 1 0; justify-content: center; min-width: 0; }
+
+  .about-text p { font-size: 16px; }
+  .statement p { font-size: 20px; }
+  .facts a { display: inline-block; padding: 10px 0; margin: -10px 0; }
+
+  .status i { font-size: 11.5px; }
+
+  /* The taskbar duplicates the top nav. On a phone the item count is what
+     pushed "about" off the edge, so the count goes and the links get room
+     and thumb-sized height. */
+  .taskbar { gap: 5px; }
+  .taskbar-clock { display: none; }
+  .taskbar-brand { padding: 5px 8px; font-size: 12px; }
+  .taskbar-links { justify-content: flex-end; }
+  .taskbar-links a { min-height: 40px; display: inline-flex; align-items: center; padding: 5px 11px; font-size: 12px; }
+}
+
+/* ------------------------------------------------------------------- focus */
+
+.site a:focus-visible {
+  outline: 3px solid var(--paper);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--edge);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site * { transition: none !important; animation: none !important; }
+}
