@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { requireAdmin } from '@/lib/server/auth'
 import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { getSiteContent } from '@/lib/server/pieces'
+import { PORTRAIT_KEY, portraitView } from '@/lib/server/portrait'
 import { fail, badRequest } from '@/lib/server/respond'
 
 const EDITABLE_KEYS = ['bio', 'statement', 'contact']
@@ -10,7 +11,8 @@ const EDITABLE_KEYS = ['bio', 'statement', 'contact']
 export async function GET() {
   try {
     await requireAdmin()
-    return NextResponse.json({ content: await getSiteContent() })
+    const content = await getSiteContent()
+    return NextResponse.json({ content, portrait: portraitView(content[PORTRAIT_KEY]) })
   } catch (error) {
     return fail(error)
   }

@@ -12,7 +12,8 @@
     "seed:clear": "node scripts/seed.mjs --clear",
     "migrate": "node scripts/migrate-to-pieces.mjs",
     "create-user": "node scripts/create-user.mjs",
-    "users": "node scripts/create-user.mjs --list"
+    "users": "node scripts/create-user.mjs --list",
+    "seed:portrait": "node scripts/seed.mjs --portrait"
   },
   "repository": {
     "type": "git",

@@ -410,6 +410,19 @@
   border-left: 2px solid var(--chrome-lo);
 }
 
+.portrait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  margin-bottom: 8px;
+  border: 8px solid var(--paper);
+  box-shadow: 3px 3px 0 var(--edge);
+  background-color: var(--paper-2);
+  background-size: cover;
+  background-position: center;
+}
+
 .facts dl { margin: 0; display: grid; gap: 12px; }
 .facts dt { font-size: 11px; color: var(--ink-soft); }
 .facts dd { margin: 2px 0 0; font-family: var(--serif); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
@@ -659,6 +672,7 @@
   .about-text p { font-size: 16px; }
   .statement p { font-size: 20px; }
   .facts a { display: inline-block; padding: 10px 0; margin: -10px 0; }
+  .portrait { max-width: 240px; }
 
   .status i { font-size: 11.5px; }
 

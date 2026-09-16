@@ -2,6 +2,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import Window from '@/components/Window'
 import { getSiteData } from '@/lib/server/site-data'
+import { PORTRAIT_KEY, portraitView } from '@/lib/server/portrait'
 
 export const revalidate = 3600
 
@@ -18,6 +19,7 @@ export default async function AboutPage() {
   const statement = paragraphs(content.statement)
   const bio = paragraphs(content.bio)
   const contact = (content.contact || '').trim()
+  const portrait = portraitView(content[PORTRAIT_KEY])
 
   // The facts panel is derived from the published work, so it can never drift
   // out of date or say something she did not put there.
@@ -54,6 +56,17 @@ export default async function AboutPage() {
         </div>
 
         <aside className="facts" aria-label="At a glance">
+          {portrait && (
+            <img
+              className="portrait"
+              src={portrait.url}
+              alt="Kourtney Shamwell"
+              width={600}
+              height={750}
+              decoding="async"
+              style={{ backgroundImage: `url("${portrait.placeholderUrl}")` }}
+            />
+          )}
           <span className="label">at a glance</span>
           <dl>
             <div>

@@ -46,6 +46,23 @@ const SAMPLES = [
   { slug: 'untitled-draft',   title: 'Untitled (draft)',  medium: 'Acrylic',         year: 2026, dimensions: null,        w: 1300, h: 1300, description: 'Unfinished. Left hidden to show the publish toggle.', hidden: true },
 ]
 
+const SAMPLE_PORTRAIT_ID = `${SEED_PREFIX}portrait`
+
+/** The old site's photo of her, so the about page shows something real. */
+async function seedPortrait() {
+  const photo = new URL('../public/thePhoto.jpeg', import.meta.url).pathname
+  const asset = await cloudinary.uploader.upload(photo, {
+    public_id: SAMPLE_PORTRAIT_ID,
+    access_mode: 'authenticated',
+    overwrite: true,
+  })
+  const { error } = await supabase
+    .from('site_content')
+    .upsert({ key: 'portrait', value: asset.public_id }, { onConflict: 'key' })
+  if (error) throw error
+  console.log(`  added sample photo (${asset.width}x${asset.height})`)
+}
+
 async function clear() {
   const { data, error } = await supabase
     .from('pieces')
@@ -62,6 +79,16 @@ async function clear() {
       console.warn(`  could not delete asset ${row.cloudinary_id}`)
     }
     console.log(`  removed "${row.title}"`)
+  }
+
+  // Only unset the photo if it is still the sample one; never touch a real upload.
+  const { data: photo } = await supabase.from('site_content').select('value').eq('key', 'portrait').maybeSingle()
+  if (photo?.value === SAMPLE_PORTRAIT_ID) {
+    await supabase.from('site_content').upsert({ key: 'portrait', value: '' }, { onConflict: 'key' })
+    try {
+      await cloudinary.uploader.destroy(SAMPLE_PORTRAIT_ID, { type: 'upload', invalidate: true })
+    } catch {}
+    console.log('  removed sample photo')
   }
 
   console.log(`\nCleared ${data?.length ?? 0} sample pieces.`)
@@ -139,12 +166,16 @@ async function seed() {
     { onConflict: 'key' }
   )
 
+  await seedPortrait()
+
   console.log(`\nDone. ${added} added.`)
   console.log('Run "npm run dev", then open http://localhost:3000 and /admin.')
 }
 
 if (process.argv.includes('--clear')) {
   await clear()
+} else if (process.argv.includes('--portrait')) {
+  await seedPortrait()
 } else {
   await seed()
 }

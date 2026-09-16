@@ -61,6 +61,8 @@ export default function AdminPage() {
   const [form, setForm] = useState(EMPTY_FORM)
   const [file, setFile] = useState<File | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [portrait, setPortrait] = useState<{ url: string; placeholderUrl: string } | null>(null)
+  const [portraitProgress, setPortraitProgress] = useState<number | null>(null)
   const [editForm, setEditForm] = useState(EMPTY_FORM)
 
   const load = useCallback(async () => {
@@ -72,7 +74,11 @@ export default function AdminPage() {
       if (!piecesResponse.ok) throw new Error('Could not load pieces')
 
       setPieces((await piecesResponse.json()).pieces)
-      if (siteResponse.ok) setContent((await siteResponse.json()).content)
+      if (siteResponse.ok) {
+        const site = await siteResponse.json()
+        setContent(site.content)
+        setPortrait(site.portrait)
+      }
     } catch (error) {
       setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Load failed' })
     } finally {
@@ -106,7 +112,7 @@ export default function AdminPage() {
 
       setForm(EMPTY_FORM)
       setFile(null)
-      const input = document.querySelector<HTMLInputElement>('input[type="file"]')
+      const input = document.getElementById('piece-file') as HTMLInputElement | null
       if (input) input.value = ''
 
       await load()
@@ -179,6 +185,48 @@ export default function AdminPage() {
     } catch (error) {
       setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Reorder failed' })
       await load()
+    }
+  }
+
+  /** Same direct-to-Cloudinary upload as the artwork, then we record it as her photo. */
+  const handlePortraitUpload = async (photo: File) => {
+    if (!photo.type.startsWith('image/')) {
+      setStatus({ kind: 'error', text: 'That file is not an image' })
+      return
+    }
+    setBusy(true)
+    setStatus(null)
+    setPortraitProgress(0)
+    try {
+      const uploaded = await uploadToCloudinary(photo, setPortraitProgress)
+      const response = await fetch('/api/site/portrait', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cloudinaryId: uploaded.public_id }),
+      })
+      if (!response.ok) throw new Error((await response.json()).error || 'Could not save the photo')
+      setPortrait((await response.json()).portrait)
+      setStatus({ kind: 'ok', text: 'Photo updated' })
+    } catch (error) {
+      setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Photo upload failed' })
+    } finally {
+      setBusy(false)
+      setPortraitProgress(null)
+    }
+  }
+
+  const handlePortraitRemove = async () => {
+    if (!confirm('Remove your photo from the about page?')) return
+    setBusy(true)
+    try {
+      const response = await fetch('/api/site/portrait', { method: 'DELETE' })
+      if (!response.ok) throw new Error((await response.json()).error || 'Could not remove the photo')
+      setPortrait(null)
+      setStatus({ kind: 'ok', text: 'Photo removed' })
+    } catch (error) {
+      setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Remove failed' })
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -287,6 +335,7 @@ export default function AdminPage() {
             <div>
               <label className={label}>Image</label>
               <input
+                id="piece-file"
                 type="file"
                 accept="image/*"
                 className={field}
@@ -323,6 +372,63 @@ export default function AdminPage() {
           <p className="text-sm text-gray-700 mb-6">
             This is the only written text on the public site. Anything left blank is simply hidden.
           </p>
+
+          <div className="mb-8 flex flex-col sm:flex-row gap-5 sm:items-center">
+            <div className="w-32 h-40 shrink-0 rounded-lg overflow-hidden bg-white/50 border border-white/40 shadow-sm flex items-center justify-center">
+              {portrait ? (
+                <img
+                  src={portrait.url}
+                  alt="Your photo"
+                  className="w-full h-full object-cover"
+                  style={{ backgroundImage: `url("${portrait.placeholderUrl}")`, backgroundSize: 'cover' }}
+                />
+              ) : (
+                <span className="text-xs text-gray-600 text-center px-2">No photo yet</span>
+              )}
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <p className={label}>Your photo (shown on the about page)</p>
+                <p className="text-sm text-gray-700">
+                  Any photo works. It is cropped to a portrait shape automatically, centred on you.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-3 items-center">
+                <label
+                  className={`px-5 py-2.5 rounded-full bg-gray-900/85 text-white text-sm font-semibold shadow cursor-pointer hover:bg-gray-900 ${busy ? 'opacity-50 pointer-events-none' : ''}`}
+                >
+                  {portrait ? 'Replace photo' : 'Upload photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    disabled={busy}
+                    onChange={(event) => {
+                      const photo = event.target.files?.[0]
+                      event.target.value = ''
+                      if (photo) handlePortraitUpload(photo)
+                    }}
+                  />
+                </label>
+
+                {portrait && (
+                  <button
+                    onClick={handlePortraitRemove}
+                    disabled={busy}
+                    className="px-5 py-2.5 rounded-full bg-white/60 text-gray-900 text-sm font-semibold shadow-sm hover:bg-white/80 disabled:opacity-50"
+                  >
+                    Remove
+                  </button>
+                )}
+
+                {portraitProgress !== null && (
+                  <span className="text-sm text-gray-700">Uploading {portraitProgress}%</span>
+                )}
+              </div>
+            </div>
+          </div>
 
           <div className="space-y-4">
             <div>

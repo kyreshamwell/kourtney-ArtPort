@@ -4,16 +4,25 @@ const CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
 const API_KEY = process.env.CLOUDINARY_API_KEY
 const API_SECRET = process.env.CLOUDINARY_API_SECRET
 
-if (!CLOUD_NAME || !API_KEY || !API_SECRET) {
-  throw new Error('Cloudinary env vars are missing')
-}
+let configured = false
 
-cloudinary.config({
-  cloud_name: CLOUD_NAME,
-  api_key: API_KEY,
-  api_secret: API_SECRET,
-  secure: true,
-})
+/** Configures on first use rather than at import time, so a build without the
+    env vars present does not fail while collecting page data. */
+function ensureConfigured() {
+  if (configured) return
+
+  if (!CLOUD_NAME || !API_KEY || !API_SECRET) {
+    throw new Error('Cloudinary env vars are missing')
+  }
+
+  cloudinary.config({
+    cloud_name: CLOUD_NAME,
+    api_key: API_KEY,
+    api_secret: API_SECRET,
+    secure: true,
+  })
+  configured = true
+}
 
 /** Every asset lives here. Anything outside it is rejected on ingest. */
 export const UPLOAD_FOLDER = 'gallery'
@@ -50,7 +59,7 @@ function watermark(size: 'large' | 'small' = 'large') {
   ]
 }
 
-type Variant = 'thumb' | 'display' | 'og' | 'placeholder'
+type Variant = 'thumb' | 'display' | 'og' | 'placeholder' | 'portrait'
 
 function transformationFor(variant: Variant) {
   switch (variant) {
@@ -73,6 +82,13 @@ function transformationFor(variant: Variant) {
         { width: 1200, height: 630, crop: 'fill', gravity: 'auto', quality: 'auto:good', fetch_format: 'auto' },
         ...watermark(),
       ]
+    case 'portrait':
+      // Her photo on the about page. A fixed 4:5 crop that finds her face, so
+      // any phone photo she uploads frames itself. No watermark: this is a
+      // picture of the artist, not a piece of work.
+      return [
+        { width: 600, height: 750, crop: 'fill', gravity: 'auto', quality: 'auto:good', fetch_format: 'auto' },
+      ]
     case 'placeholder':
       // A blurred smudge of the real image, a few hundred bytes, shown behind
       // the full file while it loads so nothing ever appears as a blank box.
@@ -85,6 +101,7 @@ function transformationFor(variant: Variant) {
 
 /** Build a signed delivery URL. Server-only: signing needs the API secret. */
 export function imageUrl(cloudinaryId: string, variant: Variant = 'display') {
+  ensureConfigured()
   return cloudinary.url(cloudinaryId, {
     secure: true,
     sign_url: true,
@@ -100,6 +117,7 @@ export function imageUrl(cloudinaryId: string, variant: Variant = 'display') {
  * roughly an hour after `timestamp`.
  */
 export function signUpload() {
+  ensureConfigured()
   const timestamp = Math.round(Date.now() / 1000)
   const params = {
     timestamp,
@@ -122,6 +140,7 @@ export function signUpload() {
  * from the client so the client cannot lie about them.
  */
 export async function verifyUploadedAsset(cloudinaryId: string) {
+  ensureConfigured()
   if (!cloudinaryId.startsWith(`${UPLOAD_FOLDER}/`)) {
     throw new Error('Asset is outside the gallery folder')
   }
@@ -141,5 +160,6 @@ export async function verifyUploadedAsset(cloudinaryId: string) {
 }
 
 export async function deleteAsset(cloudinaryId: string) {
+  ensureConfigured()
   await cloudinary.uploader.destroy(cloudinaryId, { type: 'upload', invalidate: true })
 }
