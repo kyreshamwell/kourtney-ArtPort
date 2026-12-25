@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "node --test tests/*.test.ts",
     "seed": "node scripts/seed.mjs",
     "seed:clear": "node scripts/seed.mjs --clear",
     "migrate": "node scripts/migrate-to-pieces.mjs",

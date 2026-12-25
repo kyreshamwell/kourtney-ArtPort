@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { deleteAsset } from '@/lib/server/cloudinary'
 import { toView, uniqueSlug } from '@/lib/server/pieces'
 import { fail, badRequest } from '@/lib/server/respond'
+import { parseMonth, parseYear } from '@/lib/dates'
 import type { Piece } from '@/lib/types'
 
 type Context = { params: Promise<{ id: string }> }
@@ -27,9 +28,12 @@ export async function PATCH(request: NextRequest, { params }: Context) {
     if ('description' in body) update.description = body.description ? String(body.description).trim() : null
     if ('isPublished' in body) update.is_published = Boolean(body.isPublished)
 
+    if ('month' in body) {
+      update.month = parseMonth(body.month)
+    }
+
     if ('year' in body) {
-      const year = Number.parseInt(String(body.year ?? ''), 10)
-      update.year = Number.isFinite(year) ? year : null
+      update.year = parseYear(body.year)
     }
 
     // Only mint a new slug on explicit request: changing it breaks shared links.

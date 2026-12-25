@@ -2,14 +2,28 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import SignOutButton from '@/components/SignOutButton'
-import type { PieceView, SiteContent } from '@/lib/types'
+import { MONTHS, formatPieceDate } from '@/lib/dates'
+import { DEFAULT_EMAIL, DEFAULT_INSTAGRAM } from '@/lib/social'
+import type { JourneyItemView, PieceView, PostView, SiteContent } from '@/lib/types'
 
 const EMPTY_FORM = {
   title: '',
   medium: '',
+  month: '',
   year: '',
   dimensions: '',
   description: '',
+}
+
+const EMPTY_POST = {
+  title: '',
+  body: '',
+}
+
+const EMPTY_JOURNEY = {
+  title: '',
+  era: '',
+  caption: '',
 }
 
 /** Browser to Cloudinary directly. The file never passes through our server. */
@@ -52,32 +66,65 @@ async function uploadToCloudinary(file: File, onProgress: (percent: number) => v
 
 export default function AdminPage() {
   const [pieces, setPieces] = useState<PieceView[]>([])
+  const [posts, setPosts] = useState<PostView[]>([])
+  const [journey, setJourney] = useState<JourneyItemView[]>([])
   const [content, setContent] = useState<SiteContent>({})
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [reordering, setReordering] = useState(false)
   const [progress, setProgress] = useState(0)
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
 
   const [form, setForm] = useState(EMPTY_FORM)
   const [file, setFile] = useState<File | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [editForm, setEditForm] = useState(EMPTY_FORM)
+
   const [portrait, setPortrait] = useState<{ url: string; placeholderUrl: string } | null>(null)
   const [portraitProgress, setPortraitProgress] = useState<number | null>(null)
-  const [editForm, setEditForm] = useState(EMPTY_FORM)
+
+  const [postForm, setPostForm] = useState(EMPTY_POST)
+  const [editingPostId, setEditingPostId] = useState<string | null>(null)
+  const [editPostForm, setEditPostForm] = useState(EMPTY_POST)
+
+  const [journeyForm, setJourneyForm] = useState(EMPTY_JOURNEY)
+  const [journeyFile, setJourneyFile] = useState<File | null>(null)
+  const [journeyProgress, setJourneyProgress] = useState(0)
+  const [editingJourneyId, setEditingJourneyId] = useState<string | null>(null)
+  const [editJourneyForm, setEditJourneyForm] = useState(EMPTY_JOURNEY)
 
   const load = useCallback(async () => {
     try {
-      const [piecesResponse, siteResponse] = await Promise.all([
+      const [piecesResponse, siteResponse, postsResponse, journeyResponse] = await Promise.all([
         fetch('/api/pieces'),
         fetch('/api/site'),
+        fetch('/api/posts'),
+        fetch('/api/journey'),
       ])
       if (!piecesResponse.ok) throw new Error('Could not load pieces')
 
       setPieces((await piecesResponse.json()).pieces)
       if (siteResponse.ok) {
         const site = await siteResponse.json()
-        setContent(site.content)
+        const loadedContent: SiteContent = site.content || {}
+        // Pre-fill dedicated email & instagram fields with defaults when unset.
+        if (!('email' in loadedContent)) {
+          loadedContent.email =
+            loadedContent.contact?.includes('@') && !loadedContent.contact.includes(' ')
+              ? loadedContent.contact
+              : DEFAULT_EMAIL
+        }
+        if (!('instagram' in loadedContent)) {
+          loadedContent.instagram = DEFAULT_INSTAGRAM
+        }
+        setContent(loadedContent)
         setPortrait(site.portrait)
+      }
+      if (postsResponse.ok) {
+        setPosts((await postsResponse.json()).posts || [])
+      }
+      if (journeyResponse.ok) {
+        setJourney((await journeyResponse.json()).items || [])
       }
     } catch (error) {
       setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Load failed' })
@@ -89,6 +136,8 @@ export default function AdminPage() {
   useEffect(() => {
     load()
   }, [load])
+
+  // ------------------------------------------------------------------ pieces
 
   const handleAdd = async () => {
     if (!form.title.trim() || !file) {
@@ -168,12 +217,13 @@ export default function AdminPage() {
 
   const handleMove = async (index: number, direction: -1 | 1) => {
     const target = index + direction
-    if (target < 0 || target >= pieces.length) return
+    if (reordering || target < 0 || target >= pieces.length) return
 
     const reordered = [...pieces]
     const [moved] = reordered.splice(index, 1)
     reordered.splice(target, 0, moved)
     setPieces(reordered)
+    setReordering(true)
 
     try {
       const response = await fetch('/api/pieces', {
@@ -185,8 +235,12 @@ export default function AdminPage() {
     } catch (error) {
       setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Reorder failed' })
       await load()
+    } finally {
+      setReordering(false)
     }
   }
+
+  // ------------------------------------------------------------------ about
 
   /** Same direct-to-Cloudinary upload as the artwork, then we record it as her photo. */
   const handlePortraitUpload = async (photo: File) => {
@@ -247,6 +301,135 @@ export default function AdminPage() {
     }
   }
 
+  // ----------------------------------------------------------- message board
+
+  const handleAddPost = async () => {
+    if (!postForm.body.trim()) {
+      setStatus({ kind: 'error', text: 'Write a message before posting' })
+      return
+    }
+    setBusy(true)
+    setStatus(null)
+    try {
+      const response = await fetch('/api/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(postForm),
+      })
+      if (!response.ok) throw new Error((await response.json()).error || 'Could not publish post')
+      setPostForm(EMPTY_POST)
+      await load()
+      setStatus({ kind: 'ok', text: 'Posted to the message board' })
+    } catch (error) {
+      setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Post failed' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const patchPost = async (id: string, body: Record<string, unknown>) => {
+    const response = await fetch(`/api/posts/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (!response.ok) throw new Error((await response.json()).error || 'Update failed')
+    await load()
+  }
+
+  const handleDeletePost = async (post: PostView) => {
+    if (!confirm(`Delete this post${post.title ? ` ("${post.title}")` : ''}?`)) return
+    try {
+      const response = await fetch(`/api/posts/${post.id}`, { method: 'DELETE' })
+      if (!response.ok) throw new Error((await response.json()).error || 'Delete failed')
+      await load()
+      setStatus({ kind: 'ok', text: 'Post deleted' })
+    } catch (error) {
+      setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Delete failed' })
+    }
+  }
+
+  // ------------------------------------------------------------- art journey
+
+  const handleAddJourney = async () => {
+    if (!journeyForm.title.trim() || !journeyFile) {
+      setStatus({ kind: 'error', text: 'A title and a photo are both required' })
+      return
+    }
+    setBusy(true)
+    setJourneyProgress(0)
+    setStatus(null)
+    try {
+      const asset = await uploadToCloudinary(journeyFile, setJourneyProgress)
+      const response = await fetch('/api/journey', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...journeyForm, cloudinaryId: asset.public_id }),
+      })
+      if (!response.ok) throw new Error((await response.json()).error || 'Could not save photo')
+
+      setJourneyForm(EMPTY_JOURNEY)
+      setJourneyFile(null)
+      const input = document.getElementById('journey-file') as HTMLInputElement | null
+      if (input) input.value = ''
+
+      await load()
+      setStatus({ kind: 'ok', text: 'Added to your art journey' })
+    } catch (error) {
+      setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Upload failed' })
+    } finally {
+      setBusy(false)
+      setJourneyProgress(0)
+    }
+  }
+
+  const patchJourney = async (id: string, body: Record<string, unknown>) => {
+    const response = await fetch(`/api/journey/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (!response.ok) throw new Error((await response.json()).error || 'Update failed')
+    await load()
+  }
+
+  const handleDeleteJourney = async (item: JourneyItemView) => {
+    if (!confirm(`Delete "${item.title}"? This removes the photo too.`)) return
+    try {
+      const response = await fetch(`/api/journey/${item.id}`, { method: 'DELETE' })
+      if (!response.ok) throw new Error((await response.json()).error || 'Delete failed')
+      await load()
+      setStatus({ kind: 'ok', text: 'Removed from art journey' })
+    } catch (error) {
+      setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Delete failed' })
+    }
+  }
+
+  const handleMoveJourney = async (index: number, direction: -1 | 1) => {
+    const target = index + direction
+    if (reordering || target < 0 || target >= journey.length) return
+
+    const reordered = [...journey]
+    const [moved] = reordered.splice(index, 1)
+    reordered.splice(target, 0, moved)
+    setJourney(reordered)
+    setReordering(true)
+
+    try {
+      const response = await fetch('/api/journey', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: reordered.map((item) => item.id) }),
+      })
+      if (!response.ok) throw new Error('Could not save the new order')
+    } catch (error) {
+      setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Reorder failed' })
+      await load()
+    } finally {
+      setReordering(false)
+    }
+  }
+
   const field = 'w-full px-4 py-3 rounded-lg bg-white/40 border border-white/30 shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500'
   const label = 'block text-sm font-semibold text-gray-900 mb-2'
 
@@ -258,7 +441,7 @@ export default function AdminPage() {
             <h1 className="text-5xl text-gray-900 tracking-wider" style={{ fontFamily: "'Bebas Neue', sans-serif" }}>
               ADMIN DASHBOARD
             </h1>
-            <p className="text-lg text-gray-700">Add work, set the order, edit the about page.</p>
+            <p className="text-lg text-gray-700">Add work, post studio updates, and edit your about page.</p>
           </div>
           <SignOutButton />
         </div>
@@ -290,7 +473,7 @@ export default function AdminPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
               <div>
                 <label className={label}>Medium</label>
                 <input
@@ -299,6 +482,21 @@ export default function AdminPage() {
                   onChange={(event) => setForm({ ...form, medium: event.target.value })}
                   placeholder="Oil on canvas"
                 />
+              </div>
+              <div>
+                <label className={label}>Month</label>
+                <select
+                  className={field}
+                  value={form.month}
+                  onChange={(event) => setForm({ ...form, month: event.target.value })}
+                >
+                  <option value="">Month (optional)</option>
+                  {MONTHS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className={label}>Year</label>
@@ -364,13 +562,143 @@ export default function AdminPage() {
           </div>
         </section>
 
+        {/* ------------------------------------------------ message board */}
+        <section className="backdrop-blur-lg bg-white/30 rounded-2xl p-8 border border-white/20 shadow-xl mb-8">
+          <h2 className="text-3xl text-gray-900 mb-2 tracking-wider" style={{ fontFamily: "'Bebas Neue', sans-serif" }}>
+            MESSAGE BOARD (HOME PAGE)
+          </h2>
+          <p className="text-sm text-gray-700 mb-6">
+            Post quick studio updates, works-in-progress notes, or mini blog entries. Published posts appear on your home page.
+          </p>
+
+          <div className="space-y-4 mb-8">
+            <div>
+              <label className={label}>Title (optional)</label>
+              <input
+                className={field}
+                value={postForm.title}
+                onChange={(event) => setPostForm({ ...postForm, title: event.target.value })}
+                placeholder="Working on a new oil painting..."
+              />
+            </div>
+            <div>
+              <label className={label}>Update</label>
+              <textarea
+                className={field}
+                rows={4}
+                value={postForm.body}
+                onChange={(event) => setPostForm({ ...postForm, body: event.target.value })}
+                placeholder="Share what you're making, thoughts from the studio, or upcoming shows."
+              />
+            </div>
+            <button
+              onClick={handleAddPost}
+              disabled={busy}
+              className="bg-gray-900/85 text-white px-8 py-3 rounded-full font-semibold hover:bg-gray-900 shadow-lg disabled:opacity-50"
+            >
+              Post update
+            </button>
+          </div>
+
+          {posts.length > 0 && (
+            <ul className="space-y-3">
+              {posts.map((post) => (
+                <li
+                  key={post.id}
+                  className="backdrop-blur-md bg-white/30 rounded-xl p-4 border border-white/20 shadow-sm"
+                >
+                  {editingPostId === post.id ? (
+                    <div className="space-y-2">
+                      <input
+                        className={field}
+                        value={editPostForm.title}
+                        onChange={(event) => setEditPostForm({ ...editPostForm, title: event.target.value })}
+                        placeholder="Title (optional)"
+                      />
+                      <textarea
+                        className={field}
+                        rows={3}
+                        value={editPostForm.body}
+                        onChange={(event) => setEditPostForm({ ...editPostForm, body: event.target.value })}
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          onClick={async () => {
+                            try {
+                              await patchPost(post.id, editPostForm)
+                              setEditingPostId(null)
+                              setStatus({ kind: 'ok', text: 'Post saved' })
+                            } catch (error) {
+                              setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Save failed' })
+                            }
+                          }}
+                          className="px-4 py-2 rounded-lg bg-gray-900/85 text-white text-sm font-semibold"
+                        >
+                          Save
+                        </button>
+                        <button
+                          onClick={() => setEditingPostId(null)}
+                          className="px-4 py-2 rounded-lg bg-white/60 text-gray-800 text-sm font-semibold"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex justify-between items-baseline gap-2">
+                        <h3 className="font-semibold text-gray-900">{post.title || 'Studio update'}</h3>
+                        <span className="text-xs text-gray-500">
+                          {new Date(post.createdAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <p className="text-sm text-gray-700 mt-1 whitespace-pre-line">{post.body}</p>
+                      <div className="flex flex-wrap gap-2 mt-3">
+                        <button
+                          onClick={() => {
+                            setEditingPostId(post.id)
+                            setEditPostForm({ title: post.title || '', body: post.body })
+                          }}
+                          className="px-4 py-2 rounded-lg bg-white/60 text-gray-800 text-sm font-semibold"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={async () => {
+                            try {
+                              await patchPost(post.id, { isPublished: !post.isPublished })
+                            } catch (error) {
+                              setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Update failed' })
+                            }
+                          }}
+                          className={`px-4 py-2 rounded-lg text-sm font-semibold ${
+                            post.isPublished ? 'bg-green-600/85 text-white' : 'bg-gray-500/70 text-white'
+                          }`}
+                        >
+                          {post.isPublished ? 'Published' : 'Hidden'}
+                        </button>
+                        <button
+                          onClick={() => handleDeletePost(post)}
+                          className="px-4 py-2 rounded-lg bg-red-500/85 text-white text-sm font-semibold"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         {/* -------------------------------------------------------- about */}
         <section className="backdrop-blur-lg bg-white/30 rounded-2xl p-8 border border-white/20 shadow-xl mb-8">
           <h2 className="text-3xl text-gray-900 mb-2 tracking-wider" style={{ fontFamily: "'Bebas Neue', sans-serif" }}>
             ABOUT + HOME TEXT
           </h2>
           <p className="text-sm text-gray-700 mb-6">
-            This is the only written text on the public site. Anything left blank is simply hidden.
+            This is the written text and links on your public site. Anything left blank is simply hidden.
           </p>
 
           <div className="mb-8 flex flex-col sm:flex-row gap-5 sm:items-center">
@@ -449,14 +777,46 @@ export default function AdminPage() {
                 onChange={(event) => setContent({ ...content, statement: event.target.value })}
               />
             </div>
-            <div>
-              <label className={label}>Contact (an email address becomes a link on the about page)</label>
-              <input
-                className={field}
-                value={content.contact || ''}
-                onChange={(event) => setContent({ ...content, contact: event.target.value })}
-                placeholder="email or handle"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className={label}>Art Instagram (clickable link on about page)</label>
+                <input
+                  className={field}
+                  value={content.instagram || ''}
+                  onChange={(event) => setContent({ ...content, instagram: event.target.value })}
+                  placeholder="@yourarthandle or full link"
+                />
+              </div>
+              <div>
+                <label className={label}>Email (clickable mail link on about page)</label>
+                <input
+                  className={field}
+                  type="email"
+                  value={content.email || ''}
+                  onChange={(event) => setContent({ ...content, email: event.target.value })}
+                  placeholder="you@example.com"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className={label}>Based in (optional, shown on about page)</label>
+                <input
+                  className={field}
+                  value={content.location || ''}
+                  onChange={(event) => setContent({ ...content, location: event.target.value })}
+                  placeholder="e.g. Atlanta, GA"
+                />
+              </div>
+              <div>
+                <label className={label}>Commissions status (optional, shown on about page)</label>
+                <input
+                  className={field}
+                  value={content.commissions || ''}
+                  onChange={(event) => setContent({ ...content, commissions: event.target.value })}
+                  placeholder="e.g. Open — DM or email"
+                />
+              </div>
             </div>
             <button
               onClick={handleSaveContent}
@@ -466,6 +826,204 @@ export default function AdminPage() {
               Save about page
             </button>
           </div>
+        </section>
+
+        {/* -------------------------------------------------- art journey */}
+        <section className="backdrop-blur-lg bg-white/30 rounded-2xl p-8 border border-white/20 shadow-xl mb-8">
+          <h2 className="text-3xl text-gray-900 mb-2 tracking-wider" style={{ fontFamily: "'Bebas Neue', sans-serif" }}>
+            MY ART JOURNEY (ABOUT PAGE PHOTOS)
+          </h2>
+          <p className="text-sm text-gray-700 mb-6">
+            Add photos of your history with art—art camps, early drawings, studio moments. These appear in a scrapbook section on your About page (without watermarks).
+          </p>
+
+          <div className="space-y-4 mb-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className={label}>Title</label>
+                <input
+                  className={field}
+                  value={journeyForm.title}
+                  onChange={(event) => setJourneyForm({ ...journeyForm, title: event.target.value })}
+                  placeholder="Summer art camp"
+                />
+              </div>
+              <div>
+                <label className={label}>Year or era (optional)</label>
+                <input
+                  className={field}
+                  value={journeyForm.era}
+                  onChange={(event) => setJourneyForm({ ...journeyForm, era: event.target.value })}
+                  placeholder="2018 · Age 12"
+                />
+              </div>
+            </div>
+            <div>
+              <label className={label}>Caption (optional)</label>
+              <textarea
+                className={field}
+                rows={2}
+                value={journeyForm.caption}
+                onChange={(event) => setJourneyForm({ ...journeyForm, caption: event.target.value })}
+                placeholder="A quick memory or story behind the photo."
+              />
+            </div>
+            <div>
+              <label className={label}>Photo</label>
+              <input
+                id="journey-file"
+                type="file"
+                accept="image/*"
+                className={field}
+                onChange={(event) => setJourneyFile(event.target.files?.[0] || null)}
+              />
+            </div>
+
+            {busy && journeyProgress > 0 && (
+              <div className="h-2 w-full rounded-full bg-white/50 overflow-hidden">
+                <div className="h-full bg-purple-600 transition-all" style={{ width: `${journeyProgress}%` }} />
+              </div>
+            )}
+
+            <button
+              onClick={handleAddJourney}
+              disabled={busy}
+              className="bg-gray-900/85 text-white px-8 py-3 rounded-full font-semibold hover:bg-gray-900 shadow-lg disabled:opacity-50"
+            >
+              {busy && journeyProgress > 0 ? `Uploading ${journeyProgress}%` : 'Add to art journey'}
+            </button>
+          </div>
+
+          {journey.length > 0 && (
+            <ul className="space-y-4">
+              {journey.map((item, index) => (
+                <li
+                  key={item.id}
+                  className="backdrop-blur-md bg-white/30 rounded-xl p-4 border border-white/20 shadow-sm"
+                >
+                  <div className="flex gap-4">
+                    <div className="flex flex-col justify-center gap-1">
+                      <button
+                        onClick={() => handleMoveJourney(index, -1)}
+                        disabled={reordering || index === 0}
+                        className="px-2 py-1 rounded bg-white/60 text-gray-800 disabled:opacity-30"
+                        aria-label="Move up"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        onClick={() => handleMoveJourney(index, 1)}
+                        disabled={reordering || index === journey.length - 1}
+                        className="px-2 py-1 rounded bg-white/60 text-gray-800 disabled:opacity-30"
+                        aria-label="Move down"
+                      >
+                        ↓
+                      </button>
+                    </div>
+
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      width={96}
+                      height={96}
+                      className="w-24 h-24 object-cover rounded-lg bg-white/40"
+                    />
+
+                    <div className="flex-1 min-w-0">
+                      {editingJourneyId === item.id ? (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input
+                              className={field}
+                              value={editJourneyForm.title}
+                              onChange={(event) => setEditJourneyForm({ ...editJourneyForm, title: event.target.value })}
+                              placeholder="Title"
+                            />
+                            <input
+                              className={field}
+                              value={editJourneyForm.era}
+                              onChange={(event) => setEditJourneyForm({ ...editJourneyForm, era: event.target.value })}
+                              placeholder="Year or era"
+                            />
+                          </div>
+                          <textarea
+                            className={field}
+                            rows={2}
+                            value={editJourneyForm.caption}
+                            onChange={(event) => setEditJourneyForm({ ...editJourneyForm, caption: event.target.value })}
+                            placeholder="Caption"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              onClick={async () => {
+                                try {
+                                  await patchJourney(item.id, editJourneyForm)
+                                  setEditingJourneyId(null)
+                                  setStatus({ kind: 'ok', text: 'Saved' })
+                                } catch (error) {
+                                  setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Save failed' })
+                                }
+                              }}
+                              className="px-4 py-2 rounded-lg bg-gray-900/85 text-white text-sm font-semibold"
+                            >
+                              Save
+                            </button>
+                            <button
+                              onClick={() => setEditingJourneyId(null)}
+                              className="px-4 py-2 rounded-lg bg-white/60 text-gray-800 text-sm font-semibold"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <h3 className="font-semibold text-gray-900 truncate">{item.title}</h3>
+                          {item.era && <p className="text-xs font-medium text-purple-800">{item.era}</p>}
+                          {item.caption && <p className="text-sm text-gray-700 mt-1">{item.caption}</p>}
+                          <div className="flex flex-wrap gap-2 mt-3">
+                            <button
+                              onClick={() => {
+                                setEditingJourneyId(item.id)
+                                setEditJourneyForm({
+                                  title: item.title,
+                                  era: item.era || '',
+                                  caption: item.caption || '',
+                                })
+                              }}
+                              className="px-4 py-2 rounded-lg bg-white/60 text-gray-800 text-sm font-semibold"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={async () => {
+                                try {
+                                  await patchJourney(item.id, { isPublished: !item.isPublished })
+                                } catch (error) {
+                                  setStatus({ kind: 'error', text: error instanceof Error ? error.message : 'Update failed' })
+                                }
+                              }}
+                              className={`px-4 py-2 rounded-lg text-sm font-semibold ${
+                                item.isPublished ? 'bg-green-600/85 text-white' : 'bg-gray-500/70 text-white'
+                              }`}
+                            >
+                              {item.isPublished ? 'Published' : 'Hidden'}
+                            </button>
+                            <button
+                              onClick={() => handleDeleteJourney(item)}
+                              className="px-4 py-2 rounded-lg bg-red-500/85 text-white text-sm font-semibold"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         {/* -------------------------------------------------------- list */}
@@ -492,7 +1050,7 @@ export default function AdminPage() {
                     <div className="flex flex-col justify-center gap-1">
                       <button
                         onClick={() => handleMove(index, -1)}
-                        disabled={index === 0}
+                        disabled={reordering || index === 0}
                         className="px-2 py-1 rounded bg-white/60 text-gray-800 disabled:opacity-30"
                         aria-label="Move up"
                       >
@@ -500,7 +1058,7 @@ export default function AdminPage() {
                       </button>
                       <button
                         onClick={() => handleMove(index, 1)}
-                        disabled={index === pieces.length - 1}
+                        disabled={reordering || index === pieces.length - 1}
                         className="px-2 py-1 rounded bg-white/60 text-gray-800 disabled:opacity-30"
                         aria-label="Move down"
                       >
@@ -524,13 +1082,25 @@ export default function AdminPage() {
                             value={editForm.title}
                             onChange={(event) => setEditForm({ ...editForm, title: event.target.value })}
                           />
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                             <input
                               className={field}
                               value={editForm.medium}
                               onChange={(event) => setEditForm({ ...editForm, medium: event.target.value })}
                               placeholder="Medium"
                             />
+                            <select
+                              className={field}
+                              value={editForm.month}
+                              onChange={(event) => setEditForm({ ...editForm, month: event.target.value })}
+                            >
+                              <option value="">Month</option>
+                              {MONTHS.map((m) => (
+                                <option key={m.value} value={m.value}>
+                                  {m.label}
+                                </option>
+                              ))}
+                            </select>
                             <input
                               className={field}
                               value={editForm.year}
@@ -571,7 +1141,9 @@ export default function AdminPage() {
                         <>
                           <h3 className="font-semibold text-gray-900 truncate">{piece.title}</h3>
                           <p className="text-sm text-gray-700">
-                            {[piece.medium, piece.year, piece.dimensions].filter(Boolean).join(' · ') || 'No details yet'}
+                            {[piece.medium, formatPieceDate(piece.month, piece.year), piece.dimensions]
+                              .filter(Boolean)
+                              .join(' · ') || 'No details yet'}
                           </p>
                           <p className="text-xs text-gray-500 mt-1">/work/{piece.slug}</p>
 
@@ -582,6 +1154,7 @@ export default function AdminPage() {
                                 setEditForm({
                                   title: piece.title,
                                   medium: piece.medium || '',
+                                  month: piece.month ? String(piece.month) : '',
                                   year: piece.year ? String(piece.year) : '',
                                   dimensions: piece.dimensions || '',
                                   description: piece.description || '',

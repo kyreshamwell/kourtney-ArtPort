@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-const PROTECTED = ['/admin', '/api/pieces', '/api/site', '/api/uploads']
+const PROTECTED = ['/admin', '/api/pieces', '/api/site', '/api/uploads', '/api/posts', '/api/journey']
 
 /**
  * Runs on every request. Two jobs: refresh the auth token so sessions do not

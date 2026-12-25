@@ -55,7 +55,7 @@
    look and background. */
 .site {
   min-height: 100vh;
-  padding: 15px 12px calc(62px + env(safe-area-inset-bottom));
+  padding: 15px 12px calc(76px + env(safe-area-inset-bottom));
   font-family: var(--mono);
   font-size: 13px;
   line-height: 1.55;
@@ -332,40 +332,90 @@
   background: var(--chrome-lo);
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 16px 14px;
-  padding: 15px;
+/* Salon-style staggered museum gallery wall: multi-column masonry so artworks
+   keep their true portrait/landscape/square proportions and hang organically. */
+.gallery-wall {
+  column-count: 3;
+  column-gap: 32px;
+  padding: 26px 24px 30px;
+  background: radial-gradient(ellipse 90% 60% at 50% 0%, #f7f5f9 0%, #ece7f1 100%);
 }
-
-.grid-wide { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 
 .tile {
-  display: grid;
-  gap: 7px;
-  align-content: start;
+  display: inline-block;
+  width: 100%;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  margin-bottom: 30px;
   text-decoration: none;
   color: var(--ink);
+  min-width: 0;
 }
 
-/* Square regardless of the painting's real proportions, so a row shares one
-   baseline and the captions line up. Natural proportions are kept on the piece
-   page, where the work is actually being looked at. width/height are still set
-   on the img so the space is reserved before the file arrives. */
-.tile-shot {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
+/* Subtle vertical stagger + gentle width rhythm so pieces feel hung on a real wall. */
+.gallery-wall .tile:nth-child(4n + 2) {
+  padding-top: 22px;
+}
+
+.gallery-wall .tile:nth-child(3n) {
+  padding-top: 10px;
+}
+
+.tile-hang-inset .salon-frame {
+  width: 90%;
+  margin: 0 auto;
+}
+
+/* Adaptive ornate baroque frame via CSS border-image (preserves carved corners
+   while fitting every piece's exact portrait, landscape, or square ratio). */
+.salon-frame {
   display: block;
-  border: 3px solid var(--edge);
-  box-shadow: 3px 3px 0 rgba(28, 20, 34, .28);
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: transparent;
+  filter: drop-shadow(0 10px 16px rgba(22, 15, 29, .34));
+  transition: transform 160ms ease, filter 160ms ease;
 }
 
-.tile:hover .tile-shot { box-shadow: 3px 3px 0 var(--bar-2); }
+.salon-frame-gold { --frame-w: 20px; }
+.salon-frame-silver { --frame-w: 22px; }
+.salon-frame-bronze { --frame-w: 24px; }
 
-.tile b { font-family: var(--px); font-size: 14px; font-weight: 500; line-height: 1.2; }
-.tile em { font-style: normal; font-size: 11px; color: var(--ink-soft); }
+.tile-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  background-color: var(--paper-2);
+  background-size: cover;
+  background-position: center;
+}
+
+.tile:hover .salon-frame {
+  transform: translateY(-3px) scale(1.012);
+  filter: drop-shadow(0 14px 22px rgba(22, 15, 29, .42));
+}
+
+.tile-caption {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+  padding: 9px 6px 0;
+}
+
+.tile b { font-family: var(--px); font-size: 14px; font-weight: 500; line-height: 1.25; }
+.tile em { font-style: normal; font-size: 11px; color: var(--ink-soft); line-height: 1.35; display: inline-block; }
+
+/* iPad / tablet tuning */
+@media (max-width: 900px) and (min-width: 561px) {
+  .gallery-wall {
+    column-count: 2;
+    column-gap: 24px;
+    padding: 20px 18px 24px;
+  }
+  .salon-frame-gold { --frame-w: 18px; }
+  .salon-frame-silver { --frame-w: 20px; }
+  .salon-frame-bronze { --frame-w: 22px; }
+}
 
 /* ------------------------------------------------------------------- about */
 
@@ -454,9 +504,87 @@
   width: auto;
   height: auto;
   max-width: 100%;
-  max-height: 72vh;
-  border: 14px solid var(--paper);
+  max-height: 76vh;
   box-shadow: 0 14px 36px rgba(0, 0, 0, .55);
+}
+
+.piece-zoom-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  max-width: 100%;
+}
+
+.piece-zoom-hint {
+  margin-top: 10px;
+  font-family: var(--px);
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: rgba(244, 239, 250, .58);
+  transition: color 140ms ease;
+}
+
+.piece-zoom-btn:hover .piece-zoom-hint {
+  color: var(--bar-text);
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: rgba(14, 9, 20, .93);
+  cursor: zoom-out;
+}
+
+.lightbox-img {
+  display: block;
+  max-width: 94vw;
+  max-height: 84vh;
+  width: auto;
+  height: auto;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .7);
+  cursor: default;
+}
+
+.lightbox-close {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  font-family: var(--ui);
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--chrome);
+  border: 3px solid;
+  border-color: var(--bevel-hi) var(--edge) var(--edge) var(--bevel-hi);
+  cursor: pointer;
+}
+
+.lightbox-close:hover {
+  background: var(--chrome-hover);
+}
+
+.lightbox-caption {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 16px;
+  color: var(--bar-text);
+  text-align: center;
 }
 
 .piece-info {
@@ -512,7 +640,108 @@
 @media (max-width: 820px) {
   .piece { grid-template-columns: 1fr; }
   .piece-hang { padding: 18px; min-height: 0; }
-  .piece-hang img { max-height: 65vh; border-width: 10px; }
+  .piece-hang img { max-height: 68vh; }
+}
+
+/* ----------------------------------------------------------- message board */
+
+.board {
+  display: grid;
+}
+
+.board-post {
+  padding: 16px 20px;
+  border-bottom: 2px dotted var(--chrome-lo);
+}
+
+.board-post:last-child { border-bottom: 0; }
+
+.board-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.board-head h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.board-date {
+  font-family: var(--px);
+  font-size: 11.5px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.board-body {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.65;
+  max-width: 68ch;
+  white-space: pre-line;
+}
+
+/* ------------------------------------------------------------- art journey */
+
+.journey-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 18px;
+  padding: 18px;
+}
+
+.journey-card {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 10px 10px 14px;
+  background: var(--paper);
+  border: 2px solid var(--chrome-lo);
+  box-shadow: 3px 3px 0 rgba(28, 20, 34, .18);
+}
+
+.journey-photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+  border: 1px solid rgba(28, 20, 34, .16);
+  background-color: var(--paper-2);
+  background-size: cover;
+  background-position: center;
+}
+
+.journey-era {
+  font-family: var(--px);
+  font-size: 11px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--bar-2);
+}
+
+.journey-card h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.journey-card p {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink-soft);
 }
 
 /* ----------------------------------------------------------------- taskbar */
@@ -620,6 +849,16 @@
   padding: 3px 0 0;
 }
 
+.site-foot a {
+  color: rgba(244, 239, 250, .78);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.site-foot a:hover {
+  color: var(--bar-text);
+}
+
 /* ------------------------------------------------------------ placeholders */
 
 /* Each artwork img carries a tiny blurred copy of itself as an inline
@@ -650,14 +889,37 @@
 
   .nav a { flex: 1; justify-content: center; min-height: 44px; padding: 6px 8px; font-size: 14px; }
 
-  /* Two across, the phone convention. One per screen was eight screens of
-     scrolling for eight pieces. */
-  .grid,
-  .grid-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; padding: 10px; }
+  /* Two-column staggered salon wall on phones, with slimmer ornate frames so
+     the artwork stays generous and easy to view. */
+  .gallery-wall {
+    column-count: 2;
+    column-gap: 12px;
+    padding: 14px 10px 18px;
+  }
+  .tile { margin-bottom: 18px; }
+  .gallery-wall .tile:nth-child(4n + 2) { padding-top: 12px; }
+  .gallery-wall .tile:nth-child(3n) { padding-top: 4px; }
+  .tile-hang-inset .salon-frame { width: 94%; }
+  .salon-frame-gold { --frame-w: 13px; }
+  .salon-frame-silver { --frame-w: 14px; }
+  .salon-frame-bronze { --frame-w: 15px; }
+  .tile-caption { padding-top: 6px; }
   .tile b { font-size: 13px; }
   .tile em { font-size: 11px; line-height: 1.35; display: block; }
+  .journey-grid { grid-template-columns: 1fr; padding: 12px; }
+  .board-post { padding: 14px 14px; }
 
-  .medbar a { min-height: 40px; display: inline-flex; align-items: center; }
+  /* Single horizontal swipeable filter row on phones so artwork stays above the fold. */
+  .medbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 5px;
+    padding: 6px;
+  }
+  .medbar::-webkit-scrollbar { display: none; }
+  .medbar a { flex: none; white-space: nowrap; min-height: 38px; display: inline-flex; align-items: center; }
 
   .intro { font-size: 17px; padding: 14px; }
   .feature-info { padding: 18px 16px 20px; }

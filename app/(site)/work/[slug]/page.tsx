@@ -2,6 +2,9 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Window from '@/components/Window'
+import ArtworkViewer from '@/components/ArtworkViewer'
+import { formatPieceDate } from '@/lib/dates'
+import { getSiteHost } from '@/lib/site-url'
 import { findBySlug } from '@/lib/server/pieces'
 import { getSiteData } from '@/lib/server/site-data'
 
@@ -9,15 +12,16 @@ export const revalidate = 3600
 
 type Props = { params: Promise<{ slug: string }> }
 
-const SITE_HOST = new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://kourtneyshamwell.vercel.app').host
+const SITE_HOST = getSiteHost()
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const piece = await findBySlug(slug)
   if (!piece) return { title: 'Not found' }
 
+  const date = formatPieceDate(piece.month, piece.year)
   const description =
-    piece.description || [piece.medium, piece.dimensions, piece.year].filter(Boolean).join(', ')
+    piece.description || [piece.medium, piece.dimensions, date].filter(Boolean).join(', ')
 
   return {
     title: piece.title,
@@ -66,15 +70,12 @@ export default async function PiecePage({ params }: Props) {
     >
       <article className="piece">
         <div className="piece-hang">
-          <img
+          <ArtworkViewer
             src={piece.displayUrl}
+            placeholderUrl={piece.placeholderUrl}
             alt={piece.title}
             width={piece.width}
             height={piece.height}
-            loading="eager"
-            fetchPriority="high"
-            decoding="async"
-            style={{ backgroundImage: `url("${piece.placeholderUrl}")` }}
           />
         </div>
 
@@ -98,10 +99,10 @@ export default async function PiecePage({ params }: Props) {
                 <dd>{piece.dimensions}</dd>
               </div>
             )}
-            {piece.year && (
+            {formatPieceDate(piece.month, piece.year) && (
               <div>
-                <dt>year</dt>
-                <dd>{piece.year}</dd>
+                <dt>date</dt>
+                <dd>{formatPieceDate(piece.month, piece.year)}</dd>
               </div>
             )}
           </dl>

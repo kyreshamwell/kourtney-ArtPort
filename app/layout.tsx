@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from 'next'
+import { getSiteUrl } from '@/lib/site-url'
 import './globals.css'
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://kourtneyshamwell.vercel.app'
+const SITE_URL = getSiteUrl()
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

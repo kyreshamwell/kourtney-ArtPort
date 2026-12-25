@@ -2,6 +2,7 @@ import Link from 'next/link'
 import SiteNav from '@/components/SiteNav'
 import { Dots } from '@/components/Window'
 import { getSiteData } from '@/lib/server/site-data'
+import { resolveSocialLinks } from '@/lib/social'
 
 /**
  * The frame the whole public site lives in: name, nav, and a taskbar footer.
@@ -11,7 +12,8 @@ import { getSiteData } from '@/lib/server/site-data'
  * everything with actual words in it comes from the dashboard.
  */
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const { pieces, error } = await getSiteData()
+  const { pieces, content, error } = await getSiteData()
+  const { email, instagram } = resolveSocialLinks(content)
 
   return (
     <div className="site">
@@ -47,7 +49,24 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           </div>
         )}
 
-        <footer className="site-foot">all work &copy; Kourtney Shamwell</footer>
+        <footer className="site-foot">
+          all work &copy; Kourtney Shamwell
+          {instagram && (
+            <>
+              {' '}
+              &middot;{' '}
+              <a href={instagram.href} target="_blank" rel="noopener noreferrer">
+                {instagram.label}
+              </a>
+            </>
+          )}
+          {email && (
+            <>
+              {' '}
+              &middot; <a href={`mailto:${email}`}>{email}</a>
+            </>
+          )}
+        </footer>
       </div>
 
       {/* A footer in costume. Site links and nothing else. */}

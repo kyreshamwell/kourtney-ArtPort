@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
+import { safeRedirectPath } from '@/lib/safe-redirect'
 
 function LoginForm() {
   const router = useRouter()
@@ -28,7 +29,7 @@ function LoginForm() {
     }
 
     // refresh() so the server re-reads the new auth cookie before we navigate.
-    const next = searchParams.get('next') || '/admin'
+    const next = safeRedirectPath(searchParams.get('next'), '/admin')
     router.push(next)
     router.refresh()
   }

@@ -29,9 +29,8 @@ export const UPLOAD_FOLDER = 'gallery'
 
 /** Longest edge we are willing to hand out publicly. Enough for screen, not print. */
 const DISPLAY_MAX = 1600
-/** Grid tiles are cropped square here, on Cloudinary, before the watermark
-    goes on. Cropping in the browser instead sliced the watermark in half. */
-const THUMB_SIZE = 640
+/** Longest edge for gallery thumbnails. Keeps each piece's true aspect ratio. */
+const THUMB_MAX = 720
 const WATERMARK_TEXT = process.env.WATERMARK_TEXT || 'Kourtney Shamwell'
 
 /**
@@ -39,39 +38,44 @@ const WATERMARK_TEXT = process.env.WATERMARK_TEXT || 'Kourtney Shamwell'
  * Assets are uploaded with access_mode "authenticated", so Cloudinary refuses
  * any delivery URL without a valid signature, and the signature covers the
  * transformation string. Stripping the overlay out of the URL invalidates it.
+ *
+ * Light diagonal tiled repeat: gentle enough that the artwork stays clear and
+ * enjoyable, while covering the whole canvas so it cannot be cropped out.
+ * A subtle shadow keeps it legible on both light and dark paintings.
  */
 function watermark(size: 'large' | 'small' = 'large') {
   const small = size === 'small'
+  const label = `   \u00A9 ${WATERMARK_TEXT}   `
   return [
     {
       overlay: {
-        font_family: 'Arial',
-        font_size: small ? 24 : 44,
+        font_family: 'Georgia',
+        font_size: small ? 18 : 30,
         font_weight: 'bold',
-        text: WATERMARK_TEXT,
+        letter_spacing: 2,
+        text: label,
       },
       color: '#FFFFFF',
-      opacity: 32,
-      gravity: 'south_east',
-      x: small ? 14 : 28,
-      y: small ? 11 : 22,
+      opacity: 20,
+      angle: -30,
+      effect: 'shadow:35',
+      flags: 'tiled',
     },
   ]
 }
 
-type Variant = 'thumb' | 'display' | 'og' | 'placeholder' | 'portrait'
+type Variant = 'thumb' | 'display' | 'og' | 'placeholder' | 'portrait' | 'journey'
 
 function transformationFor(variant: Variant) {
   switch (variant) {
     case 'thumb':
-      // Grid tiles. Small enough that the page stays light with 100+ pieces.
-      // Grid tiles: square, sized for a ~300px tile on a 2x screen.
+      // Gallery wall thumbnails: preserve exact original aspect ratio (no square crop).
       return [
-        { width: THUMB_SIZE, height: THUMB_SIZE, crop: 'fill', gravity: 'auto', quality: 'auto:good', fetch_format: 'auto' },
+        { width: THUMB_MAX, height: THUMB_MAX, crop: 'limit', quality: 'auto:good', fetch_format: 'auto' },
         ...watermark('small'),
       ]
     case 'display':
-      // Lightbox and single-piece pages.
+      // Single-piece pages.
       return [
         { width: DISPLAY_MAX, height: DISPLAY_MAX, crop: 'limit', quality: 'auto:good', fetch_format: 'auto' },
         ...watermark(),
@@ -88,6 +92,12 @@ function transformationFor(variant: Variant) {
       // picture of the artist, not a piece of work.
       return [
         { width: 600, height: 750, crop: 'fill', gravity: 'auto', quality: 'auto:good', fetch_format: 'auto' },
+      ]
+    case 'journey':
+      // About page scrapbook photos (art camps, studio shots, early drawings).
+      // Keeps natural orientation up to 900px, un-watermarked.
+      return [
+        { width: 900, height: 900, crop: 'limit', quality: 'auto:good', fetch_format: 'auto' },
       ]
     case 'placeholder':
       // A blurred smudge of the real image, a few hundred bytes, shown behind

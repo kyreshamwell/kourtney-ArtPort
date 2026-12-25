@@ -8,6 +8,7 @@ export function toView(piece: Piece): PieceView {
     slug: piece.slug,
     title: piece.title,
     medium: piece.medium,
+    month: piece.month ?? null,
     year: piece.year,
     dimensions: piece.dimensions,
     description: piece.description,

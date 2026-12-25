@@ -67,7 +67,7 @@ export default async function GalleryPage({
             {pieces.length === 0 ? 'Nothing published yet.' : 'Nothing in this medium yet.'}
           </p>
         ) : (
-          <div className="grid grid-wide">
+          <div className="gallery-wall">
             {visible.map((piece, index) => (
               <PieceTile key={piece.id} piece={piece} priority={index < 5} />
             ))}

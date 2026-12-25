@@ -6,7 +6,7 @@ import { getSiteContent } from '@/lib/server/pieces'
 import { PORTRAIT_KEY, portraitView } from '@/lib/server/portrait'
 import { fail, badRequest } from '@/lib/server/respond'
 
-const EDITABLE_KEYS = ['bio', 'statement', 'contact']
+const EDITABLE_KEYS = ['bio', 'statement', 'contact', 'email', 'instagram', 'location', 'commissions']
 
 export async function GET() {
   try {

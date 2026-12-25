@@ -12,6 +12,9 @@ export const dynamic = 'force-dynamic'
 export async function GET(request: NextRequest) {
   // Vercel sends this header automatically when CRON_SECRET is set.
   const secret = process.env.CRON_SECRET
+  if (!secret && process.env.NODE_ENV === 'production') {
+    return NextResponse.json({ error: 'CRON_SECRET is not configured' }, { status: 500 })
+  }
   if (secret && request.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }

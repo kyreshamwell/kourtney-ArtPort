@@ -5,6 +5,7 @@ import { supabaseAdmin } from '@/lib/server/supabase-admin'
 import { verifyUploadedAsset } from '@/lib/server/cloudinary'
 import { listAll, toView, uniqueSlug, nextSortOrder } from '@/lib/server/pieces'
 import { fail, badRequest } from '@/lib/server/respond'
+import { parseMonth, parseYear } from '@/lib/dates'
 import type { Piece } from '@/lib/types'
 
 export async function GET() {
@@ -30,7 +31,8 @@ export async function POST(request: NextRequest) {
     // Dimensions and existence come from Cloudinary, not from the request body.
     const asset = await verifyUploadedAsset(cloudinaryId)
 
-    const year = Number.parseInt(String(body.year ?? ''), 10)
+    const month = parseMonth(body.month)
+    const year = parseYear(body.year)
 
     const { data, error } = await supabaseAdmin
       .from('pieces')
@@ -38,7 +40,8 @@ export async function POST(request: NextRequest) {
         slug: await uniqueSlug(title),
         title,
         medium: body.medium ? String(body.medium).trim() : null,
-        year: Number.isFinite(year) ? year : null,
+        month,
+        year,
         dimensions: body.dimensions ? String(body.dimensions).trim() : null,
         description: body.description ? String(body.description).trim() : null,
         cloudinary_id: asset.cloudinaryId,
@@ -68,13 +71,13 @@ export async function PUT(request: NextRequest) {
 
     if (ids.length === 0) return badRequest('ids is required')
 
-    for (const [index, id] of ids.entries()) {
-      const { error } = await supabaseAdmin
-        .from('pieces')
-        .update({ sort_order: index })
-        .eq('id', id)
-      if (error) throw error
-    }
+    const results = await Promise.all(
+      ids.map((id, index) =>
+        supabaseAdmin.from('pieces').update({ sort_order: index }).eq('id', id)
+      )
+    )
+    const failed = results.find((r) => r.error)
+    if (failed?.error) throw failed.error
 
     revalidatePath('/', 'layout')
     return NextResponse.json({ ok: true })

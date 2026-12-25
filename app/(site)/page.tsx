@@ -2,16 +2,31 @@ import Link from 'next/link'
 import Window from '@/components/Window'
 import { pieceMeta } from '@/components/PieceTile'
 import { getSiteData } from '@/lib/server/site-data'
+import { listPublishedPosts } from '@/lib/server/posts'
 
 export const revalidate = 3600
 
+function formatPostDate(iso: string) {
+  try {
+    return new Date(iso).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    })
+  } catch {
+    return ''
+  }
+}
+
 /**
- * Home is an introduction and one piece, nothing more. The gallery is one click
- * away in the nav, so repeating a grid of work here would just be a worse copy
- * of it.
+ * Home is an introduction, her newest piece, and her studio message board.
+ * The full gallery is one click away in the nav.
  */
 export default async function HomePage() {
-  const { pieces, content } = await getSiteData()
+  const [{ pieces, content }, posts] = await Promise.all([
+    getSiteData(),
+    listPublishedPosts(6),
+  ])
 
   const featured = pieces[0]
   // First paragraph only; the rest of the bio lives on the about page.
@@ -54,6 +69,34 @@ export default async function HomePage() {
       ) : (
         <Window title="welcome">
           <p className="empty">Nothing published yet. Work added from the dashboard shows up here.</p>
+        </Window>
+      )}
+
+      {posts.length > 0 && (
+        <Window
+          title="message board"
+          status={
+            <>
+              <i>studio notes &amp; updates</i>
+              <i>
+                {posts.length} {posts.length === 1 ? 'post' : 'posts'}
+              </i>
+            </>
+          }
+        >
+          <div className="board">
+            {posts.map((post) => (
+              <article key={post.id} className="board-post">
+                <div className="board-head">
+                  {post.title ? <h3>{post.title}</h3> : <span className="label">update</span>}
+                  <time className="board-date" dateTime={post.createdAt}>
+                    {formatPostDate(post.createdAt)}
+                  </time>
+                </div>
+                <p className="board-body">{post.body}</p>
+              </article>
+            ))}
+          </div>
         </Window>
       )}
     </>
