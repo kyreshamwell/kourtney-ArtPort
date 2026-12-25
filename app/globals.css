@@ -55,7 +55,7 @@
    look and background. */
 .site {
   min-height: 100vh;
-  padding: 15px 12px calc(76px + env(safe-area-inset-bottom));
+  padding: 15px 12px calc(92px + env(safe-area-inset-bottom));
   font-family: var(--mono);
   font-size: 13px;
   line-height: 1.55;
@@ -382,6 +382,7 @@
 .salon-frame-bronze { --frame-w: 24px; }
 
 .tile-shot {
+  position: static;
   display: block;
   width: 100%;
   height: auto;
@@ -878,7 +879,7 @@
    an afterthought. Three goals: get to the work quickly, never clip anything,
    and make every tap target big enough for a thumb (~44px). */
 @media (max-width: 560px) {
-  .site { padding-left: 8px; padding-right: 8px; padding-top: 8px; }
+  .site { padding-left: 8px; padding-right: 8px; padding-top: 8px; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .win { margin-bottom: 8px; }
 
   /* Name and piece count on one row, so the header stops eating a quarter of

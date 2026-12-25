@@ -69,7 +69,7 @@ export default async function GalleryPage({
         ) : (
           <div className="gallery-wall">
             {visible.map((piece, index) => (
-              <PieceTile key={piece.id} piece={piece} priority={index < 5} />
+              <PieceTile key={piece.id} piece={piece} index={index} priority={index < 5} />
             ))}
           </div>
         )}

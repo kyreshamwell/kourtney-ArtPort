@@ -32,11 +32,20 @@ function hashId(id: string) {
  * Keeps the piece's exact natural aspect ratio inside an adaptive ornate
  * baroque frame; clicking opens /work/[slug] showing only the raw unframed piece.
  */
-export default function PieceTile({ piece, priority = false }: { piece: PieceView; priority?: boolean }) {
+export default function PieceTile({
+  piece,
+  index = 0,
+  priority = false,
+}: {
+  piece: PieceView
+  index?: number
+  priority?: boolean
+}) {
   const hash = hashId(piece.id)
-  const frame = FRAMES[hash % FRAMES.length]
-  // Slight organic scale variety so pieces feel hung individually on a gallery wall.
-  const hangVariant = hash % 3 === 0 ? 'tile-hang-inset' : ''
+  // Cycle evenly across gold, silver, and bronze so neighboring pieces always mix nicely.
+  const frame = FRAMES[index % FRAMES.length]
+  // Slight organic scale variety independent of frame color.
+  const hangVariant = (hash + index) % 4 === 1 ? 'tile-hang-inset' : ''
 
   return (
     <Link href={`/work/${piece.slug}`} className={`tile ${hangVariant}`.trim()}>
@@ -62,6 +71,7 @@ export default function PieceTile({ piece, priority = false }: { piece: PieceVie
           fetchPriority={priority ? 'high' : 'auto'}
           decoding="async"
           style={{
+            position: 'static',
             display: 'block',
             width: '100%',
             height: 'auto',
